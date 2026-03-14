@@ -1,11 +1,11 @@
 #include <stdbool.h>
 #include <string.h>
 
-#include "../Challenge9/padding.c"
+#include"../Challenge10/aes.c"
 
 unsigned char* oracle(unsigned char* text){
-    unsigned char prefix[32]= "comment1=cooking%20MCs;userdata=";
-    unsigned char suffix[42] = ";comment2=%20like%20a%20pound%20of%20bacon";
+    unsigned char prefix[33]= "comment1=cooking%20MCs;userdata=";
+    unsigned char suffix[43] = ";comment2=%20like%20a%20pound%20of%20bacon";
 
     int i = 0;
     int textSizeWithoutCommasNorEqual = 0;
@@ -36,11 +36,90 @@ unsigned char* oracle(unsigned char* text){
         tmp[i] = suffix[j];
         j++;
     }
-    unsigned char* tmp2 = applyPadding(tmp,16);
-    
+
+    int plaintextLength = 32+textSizeWithoutCommasNorEqual+42;
+    unsigned char* result = aes_cbc_encrypt_evp(tmp,plaintextLength,"YELLOW SUBMARINE","THISISATESTKEY!!");
+    free(tmp);
     return result;
 }
 
+unsigned char* adminOracle(unsigned char* text){
+    int prefixLength = 44;
+    int suffixLength = 42;
+    unsigned char prefix[44+1]= "admin=true;comment1=cooking%20MCs;userdata=";
+    unsigned char suffix[42+1] = ";comment2=%20like%20a%20pound%20of%20bacon";
+
+    int i = 0;
+    int textSizeWithoutCommasNorEqual = 0;
+    while(true){
+        if(text[i] == 0x00){
+            break;
+        }
+        if(text[i] != ';' && text[i] != '='){
+            textSizeWithoutCommasNorEqual++;
+        }
+        i++;
+    }
+
+    unsigned char* tmp = malloc(prefixLength+textSizeWithoutCommasNorEqual+suffixLength);
+
+    for(int i=0;i<prefixLength;i++){
+        tmp[i] = prefix[i];
+    }
+    int j=0;
+    for(int i=32;j<strlen(text);j++){
+        if(text[j] != ';' && text[j] != '='){
+            tmp[i] = text[j];
+            i++;
+        }
+    }
+    j=0;
+    for(int i=prefixLength+textSizeWithoutCommasNorEqual;i<32+textSizeWithoutCommasNorEqual+suffixLength;i++){
+        tmp[i] = suffix[j];
+        j++;
+    }
+
+    int plaintextLength = prefixLength+textSizeWithoutCommasNorEqual+suffixLength;
+    unsigned char* result = aes_cbc_encrypt_evp(tmp,plaintextLength,"YELLOW SUBMARINE","THISISATESTKEY!!");
+    free(tmp);
+    return result;
+}
+
+
+bool isAdmin(unsigned char* ciphertext, int ciphertextLength){
+    unsigned char* deciphered = aes_cbc_decrypt(ciphertext,ciphertextLength,"YELLOW SUBMARINE","THISISATESTKEY!!",16);
+
+    bool foundAdmin = false;
+    char *saveptr1, *saveptr2;
+
+    char* pair = strtok_r((char*)deciphered,";",&saveptr1);
+
+    while(pair != NULL){
+        char* key = strtok_r(pair,"=",&saveptr2);
+        char* value = strtok_r(NULL,"=",&saveptr2);
+
+        if(key != NULL && value != NULL){
+            if(strcmp(key,"admin") == 0 && strcmp(value,"true") == 0){
+                foundAdmin = true;
+                break;
+            }
+        }
+        pair = strtok_r(NULL,";",&saveptr1);
+    }
+
+    free(deciphered);
+
+    return foundAdmin;
+}
+
 int main(){
-    unsigned char* test = oracle(";test=test;\0");
+    unsigned char* ciphertext = oracle(";test=test;\0");
+    int ciphertextLength = getCiphertextLengthAES128(32+8+42);
+    bool adminStatus1 = isAdmin(ciphertext, ciphertextLength);
+
+    //------------------------------------------------------------
+    unsigned char* ciphertext2 = adminOracle(";test=test;\0");
+    int ciphertextLength2 = getCiphertextLengthAES128(44+8+42);
+    bool adminStatus2 = isAdmin(ciphertext2,ciphertextLength2);
+    return 0;
 }
