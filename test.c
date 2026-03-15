@@ -2,6 +2,7 @@
 #include <string.h>
 
 #include"../Challenge10/aes.c"
+#include "../../set1/Challenge2/xorHelper.c"
 
 unsigned char* oracle(unsigned char* text){
     unsigned char prefix[33]= "comment1=cooking%20MCs;userdata=";
@@ -123,13 +124,26 @@ int getAdminOracleCiphertextLengthAES128(int plaintextLength){
 }
 
 int main(){
-    unsigned char* ciphertext = oracle(";test=test;\0");
+    /*unsigned char* ciphertext = oracle(";test=test;\0");
     int ciphertextLength = getOracleCiphertextLengthAES128(8);
     bool adminStatus1 = isAdmin(ciphertext, ciphertextLength);
 
     //------------------------------------------------------------
     unsigned char* ciphertext2 = adminOracle(";test=test;\0");
     int ciphertextLength2 = getAdminOracleCiphertextLengthAES128(8);
-    bool adminStatus2 = isAdmin(ciphertext2,ciphertextLength2);
+    bool adminStatus2 = isAdmin(ciphertext2,ciphertextLength2);*/
+
+    int ctLength = getOracleCiphertextLengthAES128(32);
+    // ciphertext = oracle("A"x32)
+    unsigned char* ciphertext = oracle("BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB");
+    unsigned char* flipper = xorRawStrings("BBBBBBBBBBBBBBBB","BBBBB;admin=true",32);
+    // padded = 32 x \0 + flipper(16) + 48 x \0
+    unsigned char* padded = calloc(112, 1);
+    for(int i=0;i<16;i++){
+        padded[32+i] = flipper[i];
+    }
+    unsigned char* newCiphertext = xorRawStrings(ciphertext, padded, 112);
+    bool adminStatus = isAdmin(newCiphertext,112);
+
     return 0;
 }
