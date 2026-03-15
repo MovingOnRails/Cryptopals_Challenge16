@@ -112,14 +112,24 @@ bool isAdmin(unsigned char* ciphertext, int ciphertextLength){
     return foundAdmin;
 }
 
+int getOracleCiphertextLengthAES128(int plaintextLength){
+    int result = getCiphertextLengthAES128(32+plaintextLength+42);
+    return result;
+}
+
+int getAdminOracleCiphertextLengthAES128(int plaintextLength){
+    int result = getCiphertextLengthAES128(44+plaintextLength+42);
+    return result;
+}
+
 int main(){
     unsigned char* ciphertext = oracle(";test=test;\0");
-    int ciphertextLength = getCiphertextLengthAES128(32+8+42);
+    int ciphertextLength = getOracleCiphertextLengthAES128(8);
     bool adminStatus1 = isAdmin(ciphertext, ciphertextLength);
 
     //------------------------------------------------------------
     unsigned char* ciphertext2 = adminOracle(";test=test;\0");
-    int ciphertextLength2 = getCiphertextLengthAES128(44+8+42);
+    int ciphertextLength2 = getAdminOracleCiphertextLengthAES128(8);
     bool adminStatus2 = isAdmin(ciphertext2,ciphertextLength2);
     return 0;
 }
